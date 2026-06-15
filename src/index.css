@@ -1,0 +1,192 @@
+@import "tailwindcss";
+
+@theme {
+  /* ---- Background colors ---- */
+  --color-bg: #EEF3F8;
+  --color-bg-secondary: #E0EAF3;
+  --color-bg-card: #FFFFFF;
+  --color-bg-hover: #D6E4EF;
+
+  /* ---- Text colors ---- */
+  --color-ink: #1A2B3C;
+  --color-ink-muted: #5C7A96;
+  --color-ink-faint: #8AAABF;
+
+  /* ---- Border colors */
+  --color-line: #C2D4E3;
+  --color-line-strong: #A8C4D8;
+
+  /* ---- Primary colors ---- */
+  --color-primary: #28558C;
+  --color-primary-hover: #1F4470;
+  --color-primary-light: rgba(40, 85, 140, 0.08);
+  --color-primary-border: rgba(40, 85, 140, 0.25);
+
+  /* ---- Accent colors ---- */
+  --color-gold: #DDBB8A;
+  --color-gold-hover: #C9A670;
+  --color-gold-light: rgba(221, 187, 138, 0.15);
+  --color-gold-border: rgba(221, 187, 138, 0.40);
+  --color-gold-text: #8A5C1A;
+
+  /* ---- Section identity colors ---- */
+  --color-two-bed: #28558C;
+  --color-two-bed-light: rgba(40, 85, 140, 0.10);
+  --color-two-bed-border: rgba(40, 85, 140, 0.30);
+
+  --color-big-studio: #C2652A;
+  --color-big-studio-light: rgba(194, 101, 42, 0.10);
+  --color-big-studio-border: rgba(194, 101, 42, 0.30);
+
+  --color-small-studio: #2D7A5A;
+  --color-small-studio-light: rgba(45, 122, 90, 0.10);
+  --color-small-studio-border: rgba(45, 122, 90, 0.30);
+
+  /* Semantic colors */
+  --color-success: #16A34A;
+  --color-success-light: rgba(22, 163, 74, 0.10);
+  --color-success-border: rgba(22, 163, 74, 0.25);
+
+  --color-warning: #D97706;
+  --color-warning-light: rgba(217, 119, 6, 0.10);
+  --color-warning-border: rgba(217, 119, 6, 0.25);
+
+  --color-danger: #DC2626;
+  --color-danger-light: rgba(220, 38, 38, 0.10);
+  --color-danger-border: rgba(220, 38, 38, 0.25);
+
+  --color-closed: #64748B;
+  --color-closed-light: rgba(100, 116, 139, 0.10);
+  --color-closed-border: rgba(100, 116, 139, 0.25);
+
+  /* ---- Typography ---- */
+  --font-heading: "Montserrat", Georgia, serif;
+  --font-body: "DM sans", system-ui, sans-serif;
+
+  /* ---- Border radius ---- */
+  --radius-sm:  4px;
+  --radius:     6px;
+  --radius-md:  10px;
+  --radius-lg:  14px;
+  --radius-xl:  20px;
+
+  /* ---- Shadows ---- */
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.06);
+}
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+    html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    border: none;
+    background: none;
+  }
+
+  input, select, textarea {
+    font-family: inherit;
+  }
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  img {
+    max-width: 100%;
+    display: block;
+  }
+}
+
+@layer utilities {
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .animate-shake {
+    animation: shake 0.4s ease;
+  }
+}
+
+@media (max-width: 725px) {
+  .rdp-month {
+    width: 100%;
+  }
+
+  .rdp-month_grid {
+    width: 100%;
+  }
+}
+
+.rdp-booked {
+  position: relative;
+}
+
+.rdp-booked::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 50%;
+  height: 4px;
+  background: #DC2626;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  opacity: 0.8;
+}
+
+.rdp-closed {
+  position: relative;
+}
+
+.rdp-closed::before {
+  content: '×';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748B;
+  font-size: 16px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* animation for the toast notification */
+@layer utilities {
+  @keyframes slide-in-from-right {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .slide-in-from-right-4 {
+    animation: slide-in-from-right 0.25s ease-out forwards;
+  }
+}
