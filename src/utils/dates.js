@@ -39,6 +39,14 @@ export const todayStr = () => {
   return new Date().toISOString().split('T')[0];
 };
 
+export const dateToLocalString = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
 // This function checks if the date ranges of two bookings overlap
 // This means 'the two date ranges do NOT overlap if one completely ends before the other starts. That means they DO overlap in all other case
 // For example:

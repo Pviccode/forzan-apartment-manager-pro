@@ -305,4 +305,125 @@ export const getNextBooking = async (sectionId) => {
 
   return data && data.length > 0 ? toCamel(data[0]) : null;
 };
+
+// This function enables you to extend an existing booking (for a guest that is already checked in and wants to stay longer) 
+// by updating the check out, nights and total amount.
+export const extendBooking = async (bookingId, newCheckOut, extensionFee = 0, paymentReceived = 0) => {
+  // Fetch the booking
+  const booking = await getBookingById(bookingId);
+  if (!booking) return { success: false, error: 'Booking not found' };
+
+  // Validate if new check-out is after the current check-out
+  if (newCheckOut <= booking.checkOut) {
+    return { success: false, error: 'New check-out must be after the current check-out date' };
+  };
+  const extraNights = calculateNights(booking.checkOut, newCheckOut);  // Calculate the extra nights extended
+
+  // Validate extension fee and payment amount
+  const fee = Number(extensionFee) || 0;
+  const received = Number(paymentReceived) || 0;
+
+  if (fee < 0) {
+    return {
+      success: false,
+      error: 'Extension fee cannot be negative.'
+    };
+  };
+  if (received < 0) {
+    return {
+      success: false,
+      error: 'Payment amount cannot be negative',
+    }
+  }
+  if (received > fee) {
+    return {
+      success: false,
+      error: 'Payment amount cannot exceed the extension fee.',
+    }
+  }
+
+  // Check conflict detection
+  const hasConflict = await checkConflict(
+    booking.typeKey,
+    booking.checkOut,
+    newCheckOut,
+    booking.id
+  );
+
+  if (hasConflict) {
+    return {
+      success: false,
+      error: `Conflict — The selected extension period is unavailable`,
+    };
+  }
+
+  // Update booking
+  const newNights = booking.nights + extraNights;
+  const newTotalAmount = booking.totalAmount + fee;
+
+  const { error: updateError } = await supabase
+    .from('bookings')
+    .update({
+      check_out: newCheckOut,
+      nights: newNights,
+      total_amount: newTotalAmount,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', bookingId);
+  
+  if (updateError) {
+    return { success: false, error: updateError.message, };
+  }
+
+  // Record payment if provided
+  if (received > 0) {
+    const { error: paymentError } = await supabase
+      .from('payments')
+      .insert({
+        booking_id: bookingId,
+        amount: received,
+        payment_type: 'additional',
+        recorded_at: new Date().toISOString(),
+      })
+    
+    if (paymentError) {
+      return { 
+        success: false, 
+        error: paymentError.message || 'Booking was extended but the additional payment could not be recorded.' 
+      };
+    };
+  };
+
+  // Return updated booking
+  const updated = await getBookingById(bookingId);
+  return { success: true, booking: updated };
+};
+
+// This function is for UI. It checks whether the Extend Stay button should be shown
+export const canExtendBooking = async (booking) => {
+  if (!booking?.checkIn || !booking?.checkOut) return false;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const checkIn = new Date(booking.checkIn + 'T00:00:00');
+  const checkOut = new Date(booking.checkOut + 'T00:00:00');
+
+  // Booking must be currently active or on checkout day
+  if (!(checkIn <= today && checkOut >= today)) {
+    return false;
+  }
+
+  // Check whether extending by just one night is possible (i.e. can this booking be extended at all)
+  const nextDay = new Date(checkOut);
+  nextDay.setDate(nextDay.getDate() + 1);
+
+  const hasConflict = await checkConflict(
+    booking.typeKey,
+    booking.checkOut,
+    nextDay,
+    booking.id
+  );
+  return !hasConflict;
+};
  

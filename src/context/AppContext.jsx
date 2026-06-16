@@ -3,7 +3,7 @@ import { createContext, useReducer, useEffect, useCallback } from "react";
 import { useAuth } from "../hooks/useAuth";
 import {
     getAllBookings, createBooking, updateBooking,
-    deleteBooking, addPaymentToBooking
+    deleteBooking, addPaymentToBooking, extendBooking
 } from "../services/bookingService";
 import { getAllClosures, addClosure, removeClosure } from "../services/closureService";
 import { getSettings, saveRates } from "../services/settingsService";
@@ -147,6 +147,12 @@ const AppProvider = ({ children }) => {
         if (result.success) dispatch({ type: 'UPDATE_BOOKING_PAYMENT', booking: result.booking });
         return result;
     }, []);
+
+//     const extendBooking = useCallback(async (bookingId, newCheckOut, extraPayment) => {
+//   const result = await extendBooking(bookingId, newCheckOut, extraPayment)
+//   if (result.success) dispatch({ type: 'UPDATE_BOOKING', booking: result.booking })
+//   return result
+// }, [])
 
     // ---- Closure actions ----
     const closeSection = useCallback(async (sectionId, fromDate, untilDate, reason) => {

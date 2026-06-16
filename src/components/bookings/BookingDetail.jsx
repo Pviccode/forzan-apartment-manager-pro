@@ -1,16 +1,53 @@
+import { useEffect, useState } from "react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import TypeBadge from "../ui/TypeBadge";
 import PaymentBadge from "../ui/PaymentBadge";
 import { formatDate } from "../../utils/dates";
 import { formatCurrency } from "../../utils/currency";
-import { getAmountPaid, getOutstandingBalance, getPaymentStatus } from "../../utils/bookingHelpers";
+import { 
+  getAmountPaid, getOutstandingBalance, getPaymentStatus, 
+  isBookingActive,
+} from "../../utils/bookingHelpers";
+import { canExtendBooking } from "../../services/bookingService";
 
-const BookingDetail = ({ booking, onEdit, onPay, onClose }) => {
+const BookingDetail = ({ booking, onEdit, onPay, onExtend, onClose }) => {
+  const [showExtendButton, setShowExtendButton] = useState(false);
   const paid = getAmountPaid(booking);
   const balance = getOutstandingBalance(booking);
   const status = getPaymentStatus(booking);
   const isPaid = status === 'paid';
+  const active = isBookingActive(booking);
+
+  // This checks asynchronously whether the Extend Stay button should be shown or not
+  // Note: The cancelled variable is used to prevent updating the state after the component is no longer active or has been unmounted
+  useEffect(() => {
+    let cancelled = false;
+
+    const check = async () => {
+      if (!booking) return;
+
+      try {
+        const canExtend = await canExtendBooking(booking);
+
+        if (!cancelled) {
+          setShowExtendButton(canExtend);
+        }
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) {
+          setShowExtendButton(false);
+        }
+      }
+    };
+    check();
+
+    // Runs when the component unmounts (the modal closes)
+    // or dependency changes (Booking A -> B). Before the effect runs again, React executes: cancelled = true for the old effect
+    return () => {
+      cancelled = true;
+    };
+  }, [booking]);
 
   return (
     <Modal title="Booking Details" onClose={onClose}>
@@ -31,6 +68,14 @@ const BookingDetail = ({ booking, onEdit, onPay, onClose }) => {
             <PaymentBadge status={status} />
           </div>
         </div>
+
+        {/* Active badge */}
+        {active && (
+          <div className="flex items-center gap-2 bg-success-light border border-success-border rounded-md px-3 py-2">
+            <span className="w-2 h-2 rounded-full bg-success shrink-0 animate-pulse" />
+            <span className="text-xs font-medium text-success">Currently checked in</span>
+          </div>
+        )}
 
         {/* Booking info */}
         <div className="grid grid-cols-3 gap-3">
@@ -104,10 +149,16 @@ const BookingDetail = ({ booking, onEdit, onPay, onClose }) => {
         {/* Actions */}
         <div className="flex items-center justify-between pt-2 border-t border-line">
           <Button variant="ghost" onClick={onClose}>Close</Button>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap justify-end">
             {!isPaid && (
               <Button variant="ghost" onClick={() => onPay(booking)}>
                 Record payment
+              </Button>
+            )}
+            {/* Extend stay */}
+            {showExtendButton && (
+              <Button variant="ghost" onClick={() => onExtend(booking)}>
+                Extend stay
               </Button>
             )}
             <Button onClick={() => onEdit(booking)}>

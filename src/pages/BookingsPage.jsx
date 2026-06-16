@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useApp } from "../hooks/useApp";
 import { useToast } from "../hooks/useToast";
 import { useBookingsPage } from "../hooks/useBookingsPage";
@@ -8,11 +9,14 @@ import BookingModal from "../components/bookings/BookingModal";
 import BookingsTable from "../components/bookings/BookingsTable";
 import BookingDetail from "../components/bookings/BookingDetail";
 import PaymentModal from "../components/payments/PaymentModal";
+import ExtendBookingModal from "../components/bookings/ExtendBookingModal";
+import { extendBooking } from "../services/bookingService";
 
 const BookingsPage = () => {
   const { loading } = useApp();
   const { toast } = useToast();
   const page = useBookingsPage();
+  const [isExtendBookingOpen, setIsExtendingBookingOpen] = useState(null);
 
   const handleSave = async (mode, id, data) => {
     const result = mode === 'add' 
@@ -23,6 +27,17 @@ const BookingsPage = () => {
       toast.success(mode === 'add' ? 'Booking saved successfully.' : 'Booking updated.');
     } else {
       toast.error(result?.error || 'Something went wrong.');
+    }
+    return result;
+  };
+
+  const handleExtend = async (bookingId, newCheckOut, extensionFee, paymentReceived) => {
+    const result = await extendBooking(bookingId, newCheckOut, extensionFee, paymentReceived);
+    if (result?.success) {
+      toast.success('Stay extended successfully.');
+      setIsExtendingBookingOpen(null);
+    } else {
+      toast.error(result?.error || 'Failed to extend stay.');
     }
     return result;
   };
@@ -140,6 +155,10 @@ const BookingsPage = () => {
           booking={page.detailBooking}
           onEdit={page.openEditBooking}
           onPay={page.openPayment}
+          onExtend={booking => {
+            page.closeDetail();
+            setIsExtendingBookingOpen(booking);
+          }}
           onClose={page.closeDetail}
         />
       )}
@@ -149,6 +168,14 @@ const BookingsPage = () => {
           booking={page.paymentBooking}
           onSave={page.recordPayment}
           onClose={page.closePayment}
+        />
+      )}
+
+      {isExtendBookingOpen && (
+        <ExtendBookingModal 
+          booking={isExtendBookingOpen}
+          onSave={handleExtend}
+          onClose={() => setIsExtendingBookingOpen(null)}
         />
       )}
     </div>
