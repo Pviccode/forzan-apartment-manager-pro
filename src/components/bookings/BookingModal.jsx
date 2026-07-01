@@ -189,7 +189,7 @@ const BookingModal = ({ booking, onSave, onClose }) => {
             label="Check-in → Check-out *"
             value={form.dateRange}
             onChange={val => set('dateRange', val)}
-            minDate={todayStr()}
+            // minDate={todayStr()}
             bookedRanges={bookedRanges}
             closedRanges={closedRanges}
             error={errors.dateRange}
