@@ -49,11 +49,16 @@ This means **every new table needs explicit GRANTs** before the app can use it.
 
 ## Known differences between production and development
 
-1. **anon table privileges.** Production grants `anon` ALL on the four tables. Development grants
-   only REFERENCES, TRIGGER, TRUNCATE, MAINTAIN. RLS currently gives anon no rows in either
-   project, because the only policies are for `authenticated`. Without RLS, though, production
-   anon could read and write.
-   The baseline follows **production**. Changing anon access is a separate, explicit migration.
+1. **anon table privileges.** The baseline follows **production**, where `anon` has ALL on the
+   four tables.
+   - Before the baseline, development granted `anon` only REFERENCES, TRIGGER, TRUNCATE, MAINTAIN.
+   - `20261221082056_revoke_anon_table_privileges.sql` revokes all `anon` privileges on the four
+     tables. It was applied to **development** on 2026-12-21. There, `anon` now has **no**
+     privileges on these tables, and anonymous API requests return `42501` (permission denied).
+   - **Production has not received this migration yet.** There, `anon` still has ALL. RLS gives
+     anon no rows, because the only policies are for `authenticated`. Without RLS, though,
+     production anon could read and write.
+   - Once the migration is applied to production, both projects will match: no anon privileges.
 2. **`supabase_vault`** is 0.3.1 in production and 0.3.2 in development. This extension is
    platform-managed and outside the scope of application migrations.
 
