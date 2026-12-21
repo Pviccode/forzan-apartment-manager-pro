@@ -1,107 +1,63 @@
-// The component in this file is a custom currency input for Nigerian Naira
-// It automatically formats numbers with commas while the user types.
-// For example: User types 1000, input displays ₦1,000, and parent store 1000.
-import { useRef } from "react";
+// The component in this file is a currency input for Nigerian Naira, built on react-number-format.
+// It displays whole-naira amounts with thousands separators while the user types.
+// For example: user types 1000, input displays ₦1,000, and the parent stores the number 1000.
+import { useState } from "react";
+import { NumericFormat } from "react-number-format";
 
-// ---- Helper functions ----
-// This function coverts a number into Nigerian-style formatted text
-// For example: formatWithCommas(1000) returns 1,000
-const formatWithCommas = (num) => {
-  if (num === '' || num === null || num === undefined) return '';
-  return new Intl.NumberFormat('en-NG', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(Number(num));
+const PASTE_HINT = 'Paste a whole-naira amount, e.g. ₦25,000';
+
+// A pasted amount is accepted only if it is an unambiguous whole-naira value:
+// an optional ₦ or NGN, then digits with correct comma grouping (25,000) or no commas (25000),
+// optionally followed by .0 or .00. Anything else (fractions, 25.000, 1e5, -5,000, 2,50,000, text) is rejected.
+const WHOLE_NAIRA_PASTE = /^\s*(?:₦|NGN)?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.0{1,2})?\s*$/i;
+
+// Returns the pasted amount as a number, or null if it must be rejected
+const parsePastedAmount = (text) => {
+  const match = WHOLE_NAIRA_PASTE.exec(text);
+  if (!match) return null;
+  const amount = Number(match[1].replace(/,/g, ''));
+  return Number.isSafeInteger(amount) ? amount : null;  // beyond this, JavaScript numbers lose precision
 };
 
-// This function removes everything that isn't digit
-// For example: ₦1,500 becomes 1500
-const extractRawNumber = (str) => {
-  const digits = String(str).replace(/[^0-9]/g, '');
-  if (!digits) return '';
-  const num = parseInt(digits, 10);
-  return isNaN(num) ? '' : num;
-};
-
+// Typed values must stay within the safe integer range (whole naira, no precision loss)
+const isWithinSafeRange = ({ floatValue }) => floatValue === undefined || Number.isSafeInteger(floatValue);
 
 const AmountInput = ({
   label,
   value,  // raw number or empty string - stored in parent state
-  onChange,
+  onChange,  // called with a number or an empty string, never formatted text
   placeholder = '1,000',
   error,
   disabled = false,
   className = '',
   ...props
 }) => {
-  const inputRef = useRef(null);  // stores a reference to the DOM input element. It is used later to control the cursor position in the input field
+  const [pasteRejected, setPasteRejected] = useState(false);
 
-  // What the input field always shows - the formatted version of the raw value
-  const displayValue = value !== '' && value !== undefined
-    ? formatWithCommas(value)
-    : ''
-  
-  const handleChange = (e) => {
-    const input = e.target;
-    const cursorPos = input.selectionStart;
-    const rawTyped = input.value;
+  // Same coercion as before: the parent may hold a number or ''
+  const numericValue = value === '' || value === null || value === undefined || Number.isNaN(Number(value))
+    ? ''
+    : Number(value);
 
-    // count digits before the cursor in the current display string
-    const beforeCursor = rawTyped.slice(0, cursorPos);
-    const digitsBeforeCursor = (beforeCursor.match(/\d/g) || []).length;
-
-    // Extract raw number from what the user typed
-    const raw = extractRawNumber(rawTyped);
-
-    onChange(raw)  // tell parent state the new raw value
-
-    // After React re-renders with the new formatted value,
-    // restore the cursor to the correct position.
-    // Why requestAnimationFrame -> because it waits until React updates the input, then it fixes the cursor position
-    requestAnimationFrame(() => {
-      if (!inputRef.current) return;
-
-      const newFormatted = inputRef.current.value;
-
-      if (raw === '') {
-        inputRef.current.setSelectionRange(0, 0);
-        return;
-      }
-
-      let digitCount = 0;
-      let newCursor = newFormatted.length;
-
-      for (let i = 0; i < newFormatted.length; i++) {
-        if (/\d/.test(newFormatted[i])) {
-          digitCount++;
-          if (digitCount === digitsBeforeCursor) {
-            newCursor = i + 1;
-            break;
-          }
-        }
-      }
-
-      inputRef.current.setSelectionRange(newCursor, newCursor);
-    });
+  // Typing, deleting and cutting. Changes caused by the parent updating `value` (source 'prop') are ignored,
+  // so programmatic updates (e.g. a suggested total) never echo back to the parent.
+  const handleValueChange = (values, sourceInfo) => {
+    if (sourceInfo.source !== 'event') return;
+    setPasteRejected(false);
+    onChange(values.floatValue ?? '');
   };
 
-  const handleKeyDown = (e) => {
-    const allowed = [
-      'Backspace', 'Delete', 'Tab', 'Escape', 
-      'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
-      'Home', 'End'
-    ];
-
-    if (allowed.includes(e.key)) return;  // if any of these keys is pressed, just return and the browser will handle it normally
-    if (e.ctrlKey || e.metaKey) return;
-    if (!/^\d$/.test(e.key)) e.preventDefault();
-  };
-
+  // Pasting replaces the whole amount, and only if the pasted text is a valid whole-naira amount.
+  // A rejected paste leaves the current value unchanged and shows a hint.
   const handlePaste = (e) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text');
-    const raw = extractRawNumber(pasted);
-    onChange(raw);
+    const amount = parsePastedAmount(e.clipboardData.getData('text'));
+    if (amount === null) {
+      setPasteRejected(true);
+      return;
+    }
+    setPasteRejected(false);
+    onChange(amount);
   };
 
   return (
@@ -114,21 +70,23 @@ const AmountInput = ({
 
       <div className="relative">
         {/* ₦ prefix */}
-        <span 
+        <span
           className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium
           text-ink-muted pointer-events-none select-none"
         >
           ₦
         </span>
-        
-        <input 
-          ref={inputRef}
-          type='text'
+
+        <NumericFormat
+          type="text"
           inputMode="numeric"
           disabled={disabled}
-          value={displayValue}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
+          value={numericValue}
+          thousandSeparator=","
+          decimalScale={0}
+          allowNegative={false}
+          isAllowed={isWithinSafeRange}
+          onValueChange={handleValueChange}
           onPaste={handlePaste}
           placeholder={placeholder}
           className={`
@@ -136,13 +94,14 @@ const AmountInput = ({
             border rounded placeholder:text-ink-faint focus:outline-none
             focus:border-primary focus:ring-2 focus:ring-primary-light
             transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed
-            ${error ? 'border-danger' : 'border-line'}
+            ${error || pasteRejected ? 'border-danger' : 'border-line'}
           `}
           {...props}
         />
       </div>
 
       {error && <span className="text-xs text-danger">{error}</span>}
+      {pasteRejected && <span className="text-xs text-danger">{PASTE_HINT}</span>}
     </div>
   )
 }
