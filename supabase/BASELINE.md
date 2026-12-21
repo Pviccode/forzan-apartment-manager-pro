@@ -1,13 +1,23 @@
 # Database baseline
 
 `migrations/20261220211542_baseline_production_schema.sql` records the application schema
-**as it exists in production** on 2026-12-20 (PostgreSQL 17.12). It is the starting point for
+**as it existed in production** on 2026-12-20 (PostgreSQL 17.12). It is the starting point for
 all future migrations.
 
 **Do not run it against the existing hosted projects.** Both already contain this schema. The
-baseline is to be marked as applied there with `supabase migration repair --status applied 20261220211542`.
-That step needs separate approval. The migration uses plain `CREATE TABLE`, so an accidental run
-against an existing database fails on the first table.
+baseline was recorded as applied in development and production with
+`supabase migration repair --status applied 20261220211542`, without executing its SQL. The
+migration uses plain `CREATE TABLE`, so an accidental run against an existing database fails on
+the first table.
+
+Migration status (verified 2026-12-21):
+
+| Migration | Development | Production |
+|---|---|---|
+| `20261220211542` baseline | Recorded as applied (via repair) | Recorded as applied (via repair) |
+| `20261221082056` revoke anon privileges | Applied with `db push` | Applied with `db push` |
+
+In both projects, `anon` has no privileges on the four application tables.
 
 ## Source
 
