@@ -92,8 +92,21 @@ export const createBooking = async (data) => {
   if (!bookingType) return { success: false, error: 'Invalid booking type' }
 
   const nights = calculateNights(data.checkIn, data.checkOut);
-  const totalAmount = parseFloat(data.totalAmount) || 0;
-  const initPayment = parseFloat(data.initialPayment) || 0;
+  // Amounts must already be real numbers: no parsing of strings, so "100abc" or "1,000" are rejected, not truncated.
+  const totalAmount = data.totalAmount;
+  const initPayment = data.initialPayment;
+
+  // Business rule: every new booking must have a valid total and an initial payment greater than ₦0 and no greater
+  // than the total. Checked here as well as in the form, before any database request is made.
+  if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+    return { success: false, error: 'Please enter a valid total amount.' };
+  }
+  if (!Number.isFinite(initPayment) || initPayment <= 0) {
+    return { success: false, error: 'Initial payment is required: enter an amount greater than ₦0.' };
+  }
+  if (initPayment > totalAmount) {
+    return { success: false, error: 'Initial payment cannot exceed the total amount.' };
+  }
 
   const { data: row, error } = await supabase
     .from('bookings')
@@ -115,7 +128,7 @@ export const createBooking = async (data) => {
 
   if (error) return { success: false, error: error.message }
 
-  // Insert initial payment if provided
+  // Insert the initial payment (required and validated above)
   if (initPayment > 0) {
     // Determine payment type: full if paying total at once, deposit if partial
     const paymentType = initPayment >= totalAmount ? 'full' : 'deposit';
@@ -147,16 +160,17 @@ export const createBooking = async (data) => {
         };
       }
 
-      // The undo was not confirmed. The booking may still exist, or the delete may have succeeded and only
-      // its response was lost (e.g. connection dropped). Do not guess, and do not make further requests here:
-      // tell the user exactly how to check.
+      // The undo was not confirmed. The outcome is unknown on both counts: the booking may still exist or may have
+      // been removed (the delete's response may have been lost), and the payment itself may have been saved even
+      // though its response failed. Do not guess, and do not make further requests here: tell the user how to check.
       console.error('createBooking: rollback of booking not confirmed:', rollbackError || 'no row deleted');
       return {
         success: false,
         rollbackUnconfirmed: true,
-        error: `The initial payment of ${formatCurrency(initPayment)} for ${data.guestName.trim()} could not be recorded, ` +
-          'and the app could not confirm whether the booking was removed. Restore your connection, refresh the page ' +
-          'and check whether the booking exists before creating it again. If it exists, use "Record payment" to add the missing payment.',
+        error: `The app could not confirm whether the booking for ${data.guestName.trim()} or its initial payment of ` +
+          `${formatCurrency(initPayment)} was saved. Restore your connection, refresh the page and find this booking. ` +
+          'If it is listed, check its paid amount and payment history, and only use "Record payment" if the payment ' +
+          'is genuinely missing. If it is not listed, create the booking again.',
       };
     }
   }

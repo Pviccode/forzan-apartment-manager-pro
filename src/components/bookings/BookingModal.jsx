@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useApp } from "../../hooks/useApp";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
@@ -32,6 +32,13 @@ const BookingModal = ({ booking, onSave, onClose }) => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  // Shown in the form (as well as the persistent toast) when a save's outcome could not be confirmed
+  const [saveWarning, setSaveWarning] = useState('');
+  const saveWarningRef = useRef(null);
+
+  useEffect(() => {
+    if (saveWarning) saveWarningRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [saveWarning]);
 
   // Populate form in edit mode
   useEffect(() => {
@@ -95,7 +102,16 @@ const BookingModal = ({ booking, onSave, onClose }) => {
     if (!form.dateRange.to) errs.dateRange  = 'Please select a check-out date'
     if (nights <= 0) errs.dateRange  = 'Check-out must be after check-in'
     if (!form.totalAmount || Number(form.totalAmount) <= 0) errs.totalAmount = 'Please enter a valid total amount'
-    if (form.initialPayment && Number(form.initialPayment) > Number(form.totalAmount)) errs.initialPayment = 'Cannot exceed total amount'
+    // Business rule: every NEW booking needs an initial payment greater than ₦0 and no greater than the total.
+    // Not applied when editing: the amount-paid field is not shown and existing payments are left unchanged.
+    if (!isEditing) {
+      const paid = Number(form.initialPayment);
+      if (form.initialPayment === '' || !Number.isFinite(paid) || paid <= 0) {
+        errs.initialPayment = 'Initial payment is required: enter an amount greater than ₦0.';
+      } else if (paid > Number(form.totalAmount)) {
+        errs.initialPayment = 'Initial payment cannot exceed the total amount.';
+      }
+    }
     return errs;
   };
 
@@ -107,6 +123,7 @@ const BookingModal = ({ booking, onSave, onClose }) => {
     }
 
     setLoading(true);
+    setSaveWarning('');
 
     try {
       const hasConflict = await checkConflict(
@@ -140,6 +157,7 @@ const BookingModal = ({ booking, onSave, onClose }) => {
         : await onSave('add', null, data);
 
       if (result?.success) onClose();
+      else if (result?.rollbackUnconfirmed) setSaveWarning(result.error);
     } catch (err) {
       console.error(err);
       setErrors(prev => ({
@@ -212,7 +230,7 @@ const BookingModal = ({ booking, onSave, onClose }) => {
 
           {!isEditing ? (
             <AmountInput 
-              label="Amount paid (₦)"
+              label="Amount paid (₦) *"
               value={form.initialPayment}
               onChange={val => set('initialPayment', val)}
               placeholder="1,000"
@@ -258,6 +276,17 @@ const BookingModal = ({ booking, onSave, onClose }) => {
             "
           />
         </div>
+
+        {/* Unconfirmed save outcome: the user must check before doing anything else */}
+        {saveWarning && (
+          <p
+            ref={saveWarningRef}
+            role="alert"
+            className="text-sm text-danger bg-danger-light border border-danger-border rounded-md px-4 py-3 leading-relaxed"
+          >
+            {saveWarning}
+          </p>
+        )}
 
         {/* Footer */}
         <div className="flex justify-end gap-2 pt-2 border-t border-line">
