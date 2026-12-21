@@ -6,6 +6,7 @@ import { getBookingType } from "../config/bookingTypes";
 import { calculateNights, datesOverlap } from "../utils/dates";
 import { rangesOverlap } from "./closureService";
 import { getAmountPaid, getOutstandingBalance } from "../utils/bookingHelpers";
+import { formatCurrency } from "../utils/currency";
 
 // ---- Converters ----
 // These functions handle data transformation between JavaScript camelCase and database snake_case
@@ -120,12 +121,44 @@ export const createBooking = async (data) => {
     const paymentType = initPayment >= totalAmount ? 'full' : 'deposit';
 
     // create payment record tied to booking
-    await supabase.from('payments').insert({
+    const { error: paymentError } = await supabase.from('payments').insert({
       booking_id: row.id,
       amount: initPayment,
       payment_type: paymentType,
       recorded_at: new Date().toISOString(),
     });
+
+    if (paymentError) {
+      console.error('createBooking: initial payment failed:', paymentError);
+
+      // The booking and its payment are two separate inserts. If the payment failed, undo the booking
+      // so it is not left in the database without the payment the user entered.
+      // .select('id') confirms a row was actually removed (a delete can succeed while removing nothing).
+      const { data: removed, error: rollbackError } = await supabase
+        .from('bookings')
+        .delete()
+        .eq('id', row.id)
+        .select('id');
+
+      if (!rollbackError && removed?.length === 1) {
+        return {
+          success: false,
+          error: 'Booking not saved: the initial payment could not be recorded. Please try again.',
+        };
+      }
+
+      // The undo was not confirmed. The booking may still exist, or the delete may have succeeded and only
+      // its response was lost (e.g. connection dropped). Do not guess, and do not make further requests here:
+      // tell the user exactly how to check.
+      console.error('createBooking: rollback of booking not confirmed:', rollbackError || 'no row deleted');
+      return {
+        success: false,
+        rollbackUnconfirmed: true,
+        error: `The initial payment of ${formatCurrency(initPayment)} for ${data.guestName.trim()} could not be recorded, ` +
+          'and the app could not confirm whether the booking was removed. Restore your connection, refresh the page ' +
+          'and check whether the booking exists before creating it again. If it exists, use "Record payment" to add the missing payment.',
+      };
+    }
   }
 
   const booking = await getBookingById(row.id);

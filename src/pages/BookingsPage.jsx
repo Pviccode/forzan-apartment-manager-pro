@@ -27,7 +27,8 @@ const BookingsPage = () => {
     if (result?.success) {
       toast.success(mode === 'add' ? 'Booking saved successfully.' : 'Booking updated.');
     } else {
-      toast.error(result?.error || 'Something went wrong.');
+      // An unconfirmed rollback needs the user to check the booking, so keep that message up longer
+      toast.error(result?.error || 'Something went wrong.', result?.rollbackUnconfirmed ? 15000 : undefined);
     }
     return result;
   };
