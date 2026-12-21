@@ -41,6 +41,9 @@ There are no functions, triggers, views or realtime publications in `public` in 
 | service_role | REFERENCES, TRIGGER, TRUNCATE, MAINTAIN only |
 | postgres | owner |
 
+This table shows the state recorded by the baseline. Since `20261221082056`, `anon` has no
+privileges on these tables (see "Known differences" below).
+
 Default privileges for objects that `postgres` creates in `public`:
 - **tables:** anon, authenticated and service_role get only REFERENCES, TRIGGER, TRUNCATE, MAINTAIN
 - **sequences and functions:** postgres only
@@ -49,16 +52,13 @@ This means **every new table needs explicit GRANTs** before the app can use it.
 
 ## Known differences between production and development
 
-1. **anon table privileges.** The baseline follows **production**, where `anon` has ALL on the
-   four tables.
-   - Before the baseline, development granted `anon` only REFERENCES, TRIGGER, TRUNCATE, MAINTAIN.
+1. **anon table privileges (resolved 2026-12-21).** The baseline follows **production** as it was
+   on 2026-12-20, when `anon` had ALL on the four tables. Development then granted `anon` only
+   REFERENCES, TRIGGER, TRUNCATE, MAINTAIN.
    - `20261221082056_revoke_anon_table_privileges.sql` revokes all `anon` privileges on the four
-     tables. It was applied to **development** on 2026-12-21. There, `anon` now has **no**
-     privileges on these tables, and anonymous API requests return `42501` (permission denied).
-   - **Production has not received this migration yet.** There, `anon` still has ALL. RLS gives
-     anon no rows, because the only policies are for `authenticated`. Without RLS, though,
-     production anon could read and write.
-   - Once the migration is applied to production, both projects will match: no anon privileges.
+     tables. It was applied to **development** and then to **production** on 2026-12-21.
+   - Both projects now match: `anon` has **no** privileges on these tables. Anonymous API requests
+     return `42501` (permission denied) in both.
 2. **`supabase_vault`** is 0.3.1 in production and 0.3.2 in development. This extension is
    platform-managed and outside the scope of application migrations.
 
