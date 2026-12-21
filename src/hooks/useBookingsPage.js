@@ -18,6 +18,7 @@ export const useBookingsPage = () => {
   const [editingBooking, setEditBooking] = useState(null);  // tracks the booking currently being edited
   const [detailBooking, setDetailBooking] = useState(null);  // tracks the booking currently being viewed
   const [paymentBooking, setPaymentBooking] = useState(null);  // tracks the booking currently receiving a payment
+  const [deletingBooking, setDeletingBooking] = useState(null);  // tracks the booking awaiting delete confirmation
 
   // ---- Filtered bookings ----
   const filteredBookings = useMemo(() => {
@@ -97,17 +98,27 @@ export const useBookingsPage = () => {
     setPaymentBooking(null); 
   };
 
+  const openDelete = (booking) => {
+    setDeletingBooking(booking);
+  };
+
+  const closeDelete = () => {
+    setDeletingBooking(null);
+  };
+
+  // Called only after the user confirms in the delete dialog.
+  // Returns the result so the dialog can show success or keep itself open with an error.
   const handleDeleteBooking = async (bookingId) => {
-    await removeBooking(bookingId);
+    return await removeBooking(bookingId);
   };
 
   return {
     filteredBookings, availableMonths, bookings,
     search, setSearch, filterType, setFilterType,
     filterStatus, setFilterStatus, filterMonth, setFilterMonth,
-    bookingModalOpen, editingBooking, detailBooking, paymentBooking,
+    bookingModalOpen, editingBooking, detailBooking, paymentBooking, deletingBooking,
     openNewBooking, openEditBooking, closeBookingModal,
-    openDetail, closeDetail, openPayment, closePayment,
+    openDetail, closeDetail, openPayment, closePayment, openDelete, closeDelete,
     addBooking, editBooking, recordPayment, handleDeleteBooking,
   };
 };

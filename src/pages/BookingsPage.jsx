@@ -10,6 +10,7 @@ import BookingsTable from "../components/bookings/BookingsTable";
 import BookingDetail from "../components/bookings/BookingDetail";
 import PaymentModal from "../components/payments/PaymentModal";
 import ExtendBookingModal from "../components/bookings/ExtendBookingModal";
+import DeleteBookingModal from "../components/bookings/DeleteBookingModal";
 import { extendBooking } from "../services/bookingService";
 
 const BookingsPage = () => {
@@ -137,7 +138,7 @@ const BookingsPage = () => {
           onRowClick={page.openDetail}
           onEdit={page.openEditBooking}
           onPay={page.openPayment}
-          onDelete={page.handleDeleteBooking}
+          onDelete={page.openDelete}
         />
       </div>
 
@@ -168,6 +169,14 @@ const BookingsPage = () => {
           booking={page.paymentBooking}
           onSave={page.recordPayment}
           onClose={page.closePayment}
+        />
+      )}
+
+      {page.deletingBooking && (
+        <DeleteBookingModal
+          booking={page.deletingBooking}
+          onConfirm={page.handleDeleteBooking}
+          onClose={page.closeDelete}
         />
       )}
 

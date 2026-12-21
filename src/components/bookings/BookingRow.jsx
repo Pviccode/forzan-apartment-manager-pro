@@ -103,7 +103,7 @@ const BookingRow = ({ booking, onRowClick, onEdit, onPay, onDelete }) => {
               <button
                 onClick={() => {
                   setDropdownOpen(false);
-                  onDelete(booking.id);
+                  onDelete(booking);  // opens the delete confirmation; nothing is deleted yet
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-danger 
                 hover:bg-danger-light transition-colors"
