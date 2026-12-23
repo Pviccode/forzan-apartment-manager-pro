@@ -62,7 +62,7 @@ const appReducer = (state, action) => {
         case 'UPDATE_BOOKING_PAYMENT':
             return {  // same logic as update booking because payment changes booking totals & state
                 ...state,
-                booking: state.bookings.map(b =>
+                bookings: state.bookings.map(b =>
                     b.id === action.booking.id ? action.booking : b
                 )
             }
