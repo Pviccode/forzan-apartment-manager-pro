@@ -148,11 +148,12 @@ const AppProvider = ({ children }) => {
         return result;
     }, []);
 
-//     const extendBooking = useCallback(async (bookingId, newCheckOut, extraPayment) => {
-//   const result = await extendBooking(bookingId, newCheckOut, extraPayment)
-//   if (result.success) dispatch({ type: 'UPDATE_BOOKING', booking: result.booking })
-//   return result
-// }, [])
+    // Named extendStay (not extendBooking) so it does not shadow the imported service it calls
+    const extendStay = useCallback(async (bookingId, newCheckOut, extensionFee, paymentReceived) => {
+        const result = await extendBooking(bookingId, newCheckOut, extensionFee, paymentReceived);
+        if (result.success) dispatch({ type: 'UPDATE_BOOKING', booking: result.booking });
+        return result;
+    }, []);
 
     // ---- Closure actions ----
     const closeSection = useCallback(async (sectionId, fromDate, untilDate, reason) => {
@@ -185,6 +186,7 @@ const AppProvider = ({ children }) => {
         editBooking,
         removeBooking,
         recordPayment,
+        extendStay,
         closeSection,
         reopenSection,
         updateRates

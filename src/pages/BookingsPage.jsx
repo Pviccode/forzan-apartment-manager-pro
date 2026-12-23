@@ -11,10 +11,9 @@ import BookingDetail from "../components/bookings/BookingDetail";
 import PaymentModal from "../components/payments/PaymentModal";
 import ExtendBookingModal from "../components/bookings/ExtendBookingModal";
 import DeleteBookingModal from "../components/bookings/DeleteBookingModal";
-import { extendBooking } from "../services/bookingService";
 
 const BookingsPage = () => {
-  const { loading } = useApp();
+  const { loading, extendStay } = useApp();
   const { toast } = useToast();
   const page = useBookingsPage();
   const [isExtendBookingOpen, setIsExtendingBookingOpen] = useState(null);
@@ -34,7 +33,7 @@ const BookingsPage = () => {
   };
 
   const handleExtend = async (bookingId, newCheckOut, extensionFee, paymentReceived) => {
-    const result = await extendBooking(bookingId, newCheckOut, extensionFee, paymentReceived);
+    const result = await extendStay(bookingId, newCheckOut, extensionFee, paymentReceived);
     if (result?.success) {
       toast.success('Stay extended successfully.');
       setIsExtendingBookingOpen(null);
