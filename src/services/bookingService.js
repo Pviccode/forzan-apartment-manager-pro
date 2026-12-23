@@ -3,7 +3,7 @@
 // converting data formats, booking CRUD operations, payment insertion, conflict detection etc.
 import { supabase } from "./supabase";
 import { getBookingType } from "../config/bookingTypes";
-import { calculateNights, datesOverlap } from "../utils/dates";
+import { calculateNights, datesOverlap, dateToLocalString } from "../utils/dates";
 import { rangesOverlap } from "./closureService";
 import { getAmountPaid, getOutstandingBalance } from "../utils/bookingHelpers";
 import { formatCurrency } from "../utils/currency";
@@ -468,7 +468,7 @@ export const canExtendBooking = async (booking) => {
   const hasConflict = await checkConflict(
     booking.typeKey,
     booking.checkOut,
-    nextDay,
+    dateToLocalString(nextDay),
     booking.id
   );
   return !hasConflict;
