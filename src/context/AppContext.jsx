@@ -15,6 +15,10 @@ const initialState = {
     bookings: [],
     closures: [],
     settings: { rates: {} },
+    // Tracks the settings load separately, so a failed load is never mistaken for loaded (empty or zero) rates:
+    // 'loading' until the saved settings arrive, 'loaded' once they have, 'error' if the load failed
+    settingsStatus: 'loading',
+    settingsError: null,
     loading: true,
     error: null,
 };
@@ -27,7 +31,10 @@ const appReducer = (state, action) => {
                 ...state,
                 bookings: action.bookings,
                 closures: action.closures,
-                settings: action.settings,
+                // A failed settings load keeps the empty placeholder and is reported through settingsStatus
+                settings: action.settingsError ? initialState.settings : action.settings,
+                settingsStatus: action.settingsError ? 'error' : 'loaded',
+                settingsError: action.settingsError || null,
                 loading: false,
                 error: null,
             }
@@ -40,7 +47,29 @@ const appReducer = (state, action) => {
             return {  // stores app error
                 ...state,
                 error: action.error,
-                loading: false
+                loading: false,
+                // If the settings did not load either, report that too so Settings never waits forever
+                settingsStatus: state.settingsStatus === 'loaded' ? 'loaded' : 'error',
+                settingsError: state.settingsStatus === 'loaded' ? null : (state.settingsError || action.error),
+            }
+        case 'SETTINGS_LOADING':
+            return {  // a settings retry has started
+                ...state,
+                settingsStatus: 'loading',
+                settingsError: null,
+            }
+        case 'SETTINGS_LOADED':
+            return {
+                ...state,
+                settings: action.settings,
+                settingsStatus: 'loaded',
+                settingsError: null,
+            }
+        case 'SETTINGS_ERROR':
+            return {
+                ...state,
+                settingsStatus: 'error',
+                settingsError: action.error,
             }
         case 'ADD_BOOKING':
             return {  // prepends (add to the beginning) new booking to the bookings array
@@ -105,14 +134,20 @@ const AppProvider = ({ children }) => {
         // loads all app data if user is authenticated
         const loadAll = async () => {
             dispatch({ type: 'SET_LOADING', loading: true });
+            // A settings failure is captured on its own, so it neither fails the bookings/closures load
+            // nor gets replaced by placeholder rates
+            const settingsRequest = getSettings().then(
+                (settings) => ({ settings, settingsError: null }),
+                (err) => ({ settings: null, settingsError: err?.message || 'Failed to load settings.' })
+            );
             try {
                 // loads all data at once
-                const [bookings, closures, settings] = await Promise.all([
+                const [bookings, closures, settingsResult] = await Promise.all([
                     getAllBookings(),
                     getAllClosures(),
-                    getSettings(),
+                    settingsRequest,
                 ]);
-                dispatch({ type: 'INIT', bookings, closures, settings });
+                dispatch({ type: 'INIT', bookings, closures, ...settingsResult });
             } catch (err) {
                 dispatch({ type: 'SET_ERROR', error: 'Failed to load data. Please refresh.' });
             }
@@ -175,11 +210,24 @@ const AppProvider = ({ children }) => {
         return result;
     }, []);
 
+    // Retries loading the settings alone (used by Settings after a failed load)
+    const reloadSettings = useCallback(async () => {
+        dispatch({ type: 'SETTINGS_LOADING' });
+        try {
+            const settings = await getSettings();
+            dispatch({ type: 'SETTINGS_LOADED', settings });
+        } catch (err) {
+            dispatch({ type: 'SETTINGS_ERROR', error: err?.message || 'Failed to load settings.' });
+        }
+    }, []);
+
     // Context object value
     const value = {
         bookings: state.bookings,
         closures: state.closures,
         settings: state.settings,
+        settingsStatus: state.settingsStatus,
+        settingsError: state.settingsError,
         loading: state.loading,
         error: state.error,
         addBooking,
@@ -189,7 +237,8 @@ const AppProvider = ({ children }) => {
         extendStay,
         closeSection,
         reopenSection,
-        updateRates
+        updateRates,
+        reloadSettings
     };
 
     return (

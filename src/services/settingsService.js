@@ -9,11 +9,15 @@ const DEFAULT_RATES = {
   'small-studio': 0,
 };
 
-// This function loads app settings from Supabase
+// This function loads app settings from Supabase.
+// A failed query throws, so callers can tell a load failure apart from successfully loaded rates
+// (it must never be mistaken for "rates are all zero").
 export const getSettings = async () => {
-  const { data } = await supabase
+  const { data, error } = await supabase
   .from('settings')
   .select('*')
+
+  if (error) throw new Error(error.message || 'Failed to load settings.');
 
   // Transform array into object
   const map = {};

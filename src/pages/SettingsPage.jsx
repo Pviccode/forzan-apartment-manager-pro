@@ -8,6 +8,7 @@ import AmountInput from "../components/ui/AmountInput";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import { generateMonthlyReport, generateAnnualReport } from "../utils/pdfGenerator";
+import { RATE_FIELDS, ratesToFormValues, validateRates } from "../utils/rateValidation";
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -17,16 +18,22 @@ const Feedback = ({ msg, type }) => {
 };
 
 const SettingsPage = () => {
-  const { settings, updateRates, bookings, loading } = useApp();
+  const { settings, settingsStatus, settingsError, reloadSettings, updateRates, bookings, loading } = useApp();
   const { user, logout } = useAuth();
   const { toast } = useToast();
-  
-  const [rates, setRates] = useState({
-    'one-bed': settings.rates?.['one-bed'] || '',
-    'two-bed': settings.rates?.['two-bed'] || '',
-    'big-studio': settings.rates?.['big-studio'] || '',
-    'small-studio': settings.rates?.['small-studio'] || '',
-  });
+
+  // The rate fields show the saved rates until the user edits one. They are derived from settings on every
+  // render (not copied once at mount), so rates that arrive after the page appears still fill the form.
+  // The first edit takes a snapshot, and later settings updates then never overwrite the user's edits.
+  const ratesReady = settingsStatus === 'loaded';
+  const [editedRates, setEditedRates] = useState(null);
+  const rates = editedRates ?? ratesToFormValues(settings.rates);
+  const [rateErrors, setRateErrors] = useState({});
+
+  const handleRateChange = (key, val) => {
+    setEditedRates(prev => ({ ...(prev ?? ratesToFormValues(settings.rates)), [key]: val }));
+    setRateErrors(prev => ({ ...prev, [key]: undefined }));
+  };
 
   const [ratesFeedback, setRatesFeedback] = useState({ msg: '', type: '' });
   const [ratesSaving, setRatesSaving] = useState(false);
@@ -50,27 +57,34 @@ const SettingsPage = () => {
   }
 
   const handleSaveRates = async () => {
-    setRatesFeedback({ msg: '', type: '' });
-    setRatesSaving(true);
-    const parsed = {
-      'one-bed': Number(rates['one-bed']) || 0,
-      'two-bed': Number(rates['two-bed']) || 0,
-      'big-studio': Number(rates['big-studio']) || 0,
-      'small-studio': Number(rates['small-studio']) || 0,
-    };
+    // Never save unless the saved rates loaded successfully (the form is not shown otherwise either)
+    if (!ratesReady || ratesSaving) return;
 
-    const result = await updateRates(parsed);
+    setRatesFeedback({ msg: '', type: '' });
+
+    // Every field must hold a whole-naira amount above ₦0. Empty values are rejected, never turned into 0.
+    const validation = validateRates(rates);
+    if (!validation.valid) {
+      setRateErrors(validation.fieldErrors);
+      setRatesFeedback({ msg: validation.message, type: 'error' });
+      return;
+    }
+    setRateErrors({});
+
+    setRatesSaving(true);
+    const result = await updateRates(validation.rates);
     setRatesSaving(false);
 
     if (result?.success) {
       toast.success('Rates saved successfully.');
+      setEditedRates(null);  // the form now follows the newly saved rates
     } else {
       toast.error('Failed to save rates.');
     }
-    
-    setRatesFeedback(result.success 
+
+    setRatesFeedback(result?.success
       ? { msg: 'Rates saved successfully.', type: 'success' }
-      : { msg: result.error || 'Failed to save.', type: 'error' }
+      : { msg: result?.error || 'Failed to save.', type: 'error' }
     );
     setTimeout(() => setRatesFeedback({ msg: '', type: '' }), 4000);
   };
@@ -145,28 +159,37 @@ const SettingsPage = () => {
       {/* Nightly rates */}
       <SectionCard title="Nightly Rates" className="mb-6">
         <p className="text-xs text-ink-muted mb-4 leading-relaxed">Set the base nightly rate for each section. Used to suggest booking amounts and calculate revenue attribution in analytics.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-          {[
-            { key: 'one-bed', label: '1 Bed (Partial Unit)' },
-            { key: 'two-bed', label: '2 Bed (Full Unit)' },
-            { key: 'big-studio', label: 'Big Studio' },
-            { key: 'small-studio', label: 'Small Studio' },
-          ].map(({ key, label }) => (
-            <AmountInput 
-              key={key} 
-              label={label} 
-              value={rates[key]} 
-              onChange={val => setRates(prev => ({ ...prev, [key]: val }))}
-            />
-          ))}
-        </div>
-        <Button 
-          onClick={handleSaveRates} 
-          disabled={ratesSaving}
-        >
-          {ratesSaving ? 'Saving...' : 'Save rates'}
-        </Button>
-        <Feedback {...ratesFeedback} />
+        {settingsStatus === 'error' ? (
+          // A failed load never shows an editable (empty) form, and saving is impossible until a retry succeeds
+          <div role="alert">
+            <p className="text-sm text-danger mb-1">The saved rates could not be loaded, so they cannot be edited right now.</p>
+            {settingsError && <p className="text-xs text-ink-muted mb-3">{settingsError}</p>}
+            <Button onClick={reloadSettings}>Retry</Button>
+          </div>
+        ) : !ratesReady ? (
+          <p className="text-sm text-ink-muted">Loading rates...</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              {RATE_FIELDS.map(({ key, label }) => (
+                <AmountInput
+                  key={key}
+                  label={label}
+                  value={rates[key]}
+                  onChange={val => handleRateChange(key, val)}
+                  error={rateErrors[key]}
+                />
+              ))}
+            </div>
+            <Button
+              onClick={handleSaveRates}
+              disabled={ratesSaving}
+            >
+              {ratesSaving ? 'Saving...' : 'Save rates'}
+            </Button>
+            <Feedback {...ratesFeedback} />
+          </>
+        )}
       </SectionCard>
 
       {/* Reports */}
