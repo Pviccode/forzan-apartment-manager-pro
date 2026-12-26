@@ -10,13 +10,13 @@ baseline was recorded as applied in development and production with
 migration uses plain `CREATE TABLE`, so an accidental run against an existing database fails on
 the first table.
 
-Migration status (verified 2026-12-21):
+Migration status (verified 2026-12-21; development row for `20261226172732` verified 2026-12-26):
 
 | Migration | Development | Production |
 |---|---|---|
 | `20261220211542` baseline | Recorded as applied (via repair) | Recorded as applied (via repair) |
 | `20261221082056` revoke anon privileges | Applied with `db push` | Applied with `db push` |
-| `20261226172732` bookings overlap protection | **Not yet applied** | **Not yet applied** |
+| `20261226172732` bookings overlap protection | Applied with `db push` (2026-12-26); 5 constraints validated | **Not yet applied** |
 
 In both projects, `anon` has no privileges on the four application tables.
 
