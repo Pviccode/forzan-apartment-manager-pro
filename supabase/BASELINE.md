@@ -16,8 +16,15 @@ Migration status (verified 2026-12-21):
 |---|---|---|
 | `20261220211542` baseline | Recorded as applied (via repair) | Recorded as applied (via repair) |
 | `20261221082056` revoke anon privileges | Applied with `db push` | Applied with `db push` |
+| `20261226172732` bookings overlap protection | **Not yet applied** | **Not yet applied** |
 
 In both projects, `anon` has no privileges on the four application tables.
+
+`20261226172732` adds database-level double-booking protection: one exclusion constraint per
+section, plus checks on booking dates and sections. Run pre-check queries 1–4 before pushing it
+to either project. They must return no rows. Its rollback statements are in the migration's
+header. The local disposable-database tests are in `tests/` (`tests/run-db-tests.ps1`, needs
+Docker); they never contact a hosted project.
 
 ## Source
 

@@ -7,6 +7,7 @@ import { calculateNights, datesOverlap, dateToLocalString } from "../utils/dates
 import { rangesOverlap } from "./closureService";
 import { getAmountPaid, getOutstandingBalance } from "../utils/bookingHelpers";
 import { formatCurrency } from "../utils/currency";
+import { bookingWriteFailure } from "./bookingErrors";
 
 // ---- Converters ----
 // These functions handle data transformation between JavaScript camelCase and database snake_case
@@ -126,7 +127,8 @@ export const createBooking = async (data) => {
     .select()
     .single()
 
-  if (error) return { success: false, error: error.message }
+  // A rejected booking (e.g. an overlap caught by the database) returns here, before any payment is recorded
+  if (error) return bookingWriteFailure(error, 'save');
 
   // Insert the initial payment (required and validated above)
   if (initPayment > 0) {
@@ -205,7 +207,7 @@ export const updateBooking = async (id, data) => {
     })
     .eq('id', id)
 
-  if (error) return { success: false, error: error.message }
+  if (error) return bookingWriteFailure(error, 'save');
   const booking = await getBookingById(id);
   return { success: true, booking };
 };
@@ -418,8 +420,9 @@ export const extendBooking = async (bookingId, newCheckOut, extensionFee = 0, pa
     })
     .eq('id', bookingId);
   
+  // A rejected extension (e.g. an overlap caught by the database) changes nothing: the payment below is never reached
   if (updateError) {
-    return { success: false, error: updateError.message, };
+    return bookingWriteFailure(updateError, 'extend');
   }
 
   // Record payment if provided
